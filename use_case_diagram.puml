@@ -1,0 +1,148 @@
+@startuml Système de Gestion Logistique
+
+left to right direction
+
+' ─────────────────────────────────────────────
+'  SKIN
+' ─────────────────────────────────────────────
+!theme plain
+skinparam backgroundColor  #FFFFFF
+skinparam defaultFontName  "Segoe UI"
+skinparam defaultFontSize  11
+skinparam shadowing        false
+skinparam padding          6
+
+skinparam actorStyle awesome
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor     #334155
+  FontColor       #0F172A
+  FontSize        12
+  FontStyle       bold
+}
+
+skinparam usecase {
+  BackgroundColor #EFF6FF
+  BorderColor     #3B82F6
+  FontColor       #1E3A5F
+  FontSize        11
+  RoundCorner     8
+}
+
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor     #CBD5E1
+  FontColor       #334155
+  FontSize        11
+  FontStyle       bold
+}
+
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor     #475569
+  BorderThickness 2
+  FontColor       #0F172A
+  FontSize        14
+  FontStyle       bold
+}
+
+skinparam note {
+  BackgroundColor #FFFBEB
+  BorderColor     #F59E0B
+  FontColor       #78350F
+  FontSize        10
+}
+
+skinparam ArrowColor     #94A3B8
+skinparam ArrowThickness 1.2
+
+title <b><size:17>Système de Gestion Logistique</size></b>\n<size:11>Diagramme de Cas d'Utilisation — v2.0</size>\n
+
+' ─────────────────────────────────────────────
+'  ACTORS
+' ─────────────────────────────────────────────
+actor "Administrateur" as Admin    #line:1D4ED8;back:DBEAFE
+actor "Employé"        as Employe  #line:065F46;back:D1FAE5
+actor "Logisticien"    as Logistic #line:92400E;back:FEF3C7
+
+' ─────────────────────────────────────────────
+'  SYSTEM BOUNDARY
+' ─────────────────────────────────────────────
+rectangle "Système de Gestion Logistique" {
+
+  package "Authentification" {
+    usecase "Se connecter"         as UC_LOGIN
+    usecase "Consulter son profil" as UC_PROFILE
+    UC_PROFILE .> UC_LOGIN : <<include>>
+  }
+
+  package "Utilisateurs" {
+    usecase "Gérer les utilisateurs" as UC_USERS
+  }
+
+  package "Clients" {
+    usecase "Gérer les clients" as UC_CLIENTS
+  }
+
+  package "Factures" {
+    usecase "Gérer les factures" as UC_FACTURES
+  }
+
+  package "Livraisons" {
+    usecase "Gérer les livraisons" as UC_LIVRAISONS
+  }
+
+  package "Camions" {
+    usecase "Gérer les camions" as UC_CAMIONS
+  }
+
+  package "Dashboard & Stats" {
+    usecase "Consulter le tableau de bord" as UC_DASHBOARD
+    usecase "Consulter les statistiques"   as UC_STATS
+  }
+}
+
+' ─────────────────────────────────────────────
+'  RELATIONS
+' ─────────────────────────────────────────────
+Admin    --> UC_LOGIN
+Admin    --> UC_PROFILE
+Admin    --> UC_USERS
+Admin    --> UC_CLIENTS
+Admin    --> UC_FACTURES
+Admin    --> UC_LIVRAISONS
+Admin    --> UC_CAMIONS
+Admin    --> UC_DASHBOARD
+Admin    --> UC_STATS
+
+Employe  --> UC_LOGIN
+Employe  --> UC_PROFILE
+Employe  --> UC_CLIENTS
+Employe  --> UC_FACTURES
+Employe  --> UC_LIVRAISONS
+Employe  --> UC_STATS
+
+Logistic --> UC_LOGIN
+Logistic --> UC_PROFILE
+Logistic --> UC_LIVRAISONS
+Logistic --> UC_CAMIONS
+Logistic --> UC_STATS
+
+' ─────────────────────────────────────────────
+'  LEGEND (single box, no overflow)
+' ─────────────────────────────────────────────
+note as LEGEND
+  <b>Périmètre d'accès par rôle</b>
+  ─────────────────────────────────────────────────────
+  <b>Utilisateurs</b>   Admin uniquement (créer, lister, supprimer)
+  <b>Clients</b>        Admin : CRUD  |  Employé : Lire + Créer
+  <b>Factures</b>       Admin : CRUD  |  Employé : Lire, Créer, Modifier
+  <b>Livraisons</b>     Admin : CRUD  |  Employé : Lire + Créer  |  Logisticien : Lire + Modifier
+  <b>Camions</b>        Admin : CRUD  |  Logisticien : Lire + Modifier
+  <b>Dashboard</b>      Admin uniquement (KPIs + activité récente)
+  <b>Statistiques</b>   Admin : tout  |  Employé : commerciales  |  Logisticien : opérationnelles
+  ─────────────────────────────────────────────────────
+  Toutes les routes nécessitent un JWT — sauf GET /api/health
+end note
+
+@enduml

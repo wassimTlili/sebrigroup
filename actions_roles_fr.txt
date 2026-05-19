@@ -1,0 +1,143 @@
+Actions par role (API)
+
+Role : admin
+- Authentification :
+  - Se connecter : POST /api/auth/login
+  - Consulter son profil : GET /api/auth/me
+  - Creer un utilisateur : POST /api/auth/register
+  - Lister les utilisateurs : GET /api/auth/users
+  - Supprimer un utilisateur : DELETE /api/auth/users/:id
+
+- Clients :
+  - Lister les clients : GET /api/clients
+  - Lister les clients sans compte : GET /api/clients/available-for-account
+  - Voir un client : GET /api/clients/:id
+  - Creer un client : POST /api/clients
+  - Modifier un client : PUT /api/clients/:id
+  - Supprimer un client : DELETE /api/clients/:id
+
+- Factures :
+  - Lister les factures : GET /api/factures
+  - Voir une facture : GET /api/factures/:id
+  - Creer une facture : POST /api/factures
+  - Modifier une facture : PUT /api/factures/:id
+  - Supprimer une facture : DELETE /api/factures/:id
+
+- Livraisons :
+  - Lister les livraisons : GET /api/livraisons
+  - Voir une livraison : GET /api/livraisons/:id
+  - Creer une livraison : POST /api/livraisons
+  - Modifier une livraison : PUT /api/livraisons/:id
+  - Supprimer une livraison : DELETE /api/livraisons/:id
+
+- Camions :
+  - Lister les camions : GET /api/camions
+  - Voir un camion : GET /api/camions/:id
+  - Creer un camion : POST /api/camions
+  - Modifier un camion : PUT /api/camions/:id
+  - Supprimer un camion : DELETE /api/camions/:id
+
+- Dashboard et statistiques :
+  - KPIs : GET /api/dashboard/kpis
+  - Activite recente : GET /api/dashboard/recent-activity
+  - Ventes dans le temps : GET /api/stats/sales-over-time
+  - Ventes par client : GET /api/stats/by-client
+  - Top clients : GET /api/stats/top-clients
+  - Performance camions : GET /api/stats/truck-performance
+  - Repartition des paiements : GET /api/stats/payment-breakdown
+  - Statistiques de livraison : GET /api/stats/delivery-stats
+
+- Notifications :
+  - Lister mes notifications : GET /api/notifications
+  - Compter les non lues : GET /api/notifications/unread-count
+  - Marquer une notification comme lue : PATCH /api/notifications/:id/read
+  - Marquer toutes comme lues : PATCH /api/notifications/read-all
+  - Supprimer une notification : DELETE /api/notifications/:id
+  - Tout supprimer : DELETE /api/notifications/all
+
+Role : employe
+- Authentification :
+  - Se connecter : POST /api/auth/login
+  - Consulter son profil : GET /api/auth/me
+
+- Clients :
+  - Lister les clients : GET /api/clients
+  - Voir un client : GET /api/clients/:id
+  - Creer un client : POST /api/clients
+
+- Factures :
+  - Lister les factures : GET /api/factures
+  - Voir une facture : GET /api/factures/:id
+  - Creer une facture : POST /api/factures
+  - Modifier une facture : PUT /api/factures/:id
+
+- Livraisons :
+  - Lister les livraisons : GET /api/livraisons
+  - Voir une livraison : GET /api/livraisons/:id
+  - Creer une livraison : POST /api/livraisons
+
+- Statistiques :
+  - Ventes dans le temps : GET /api/stats/sales-over-time
+  - Ventes par client : GET /api/stats/by-client
+  - Top clients : GET /api/stats/top-clients
+  - Repartition des paiements : GET /api/stats/payment-breakdown
+  - Statistiques de livraison : GET /api/stats/delivery-stats
+
+- Notifications :
+  - Idem que admin (sur ses propres notifications)
+
+Role : logistique
+- Authentification :
+  - Se connecter : POST /api/auth/login
+  - Consulter son profil : GET /api/auth/me
+
+- Camions :
+  - Lister les camions : GET /api/camions
+  - Voir un camion : GET /api/camions/:id
+  - Modifier un camion : PUT /api/camions/:id
+
+- Livraisons :
+  - Lister les livraisons : GET /api/livraisons
+  - Voir une livraison : GET /api/livraisons/:id
+  - Modifier une livraison : PUT /api/livraisons/:id
+
+- Statistiques :
+  - Performance camions : GET /api/stats/truck-performance
+  - Statistiques de livraison : GET /api/stats/delivery-stats
+
+- Notifications :
+  - Idem que admin (sur ses propres notifications)
+
+Role : client
+- Authentification :
+  - Se connecter : POST /api/auth/login
+  - Consulter son profil : GET /api/auth/me
+
+- Mes informations :
+  - Voir mon profil client : GET /api/clients/:id (uniquement son propre id)
+
+- Mes factures (lecture seule, filtrees automatiquement sur son id client) :
+  - Lister mes factures : GET /api/factures
+  - Voir une de mes factures : GET /api/factures/:id
+
+- Mes livraisons (lecture seule, filtrees automatiquement sur son id client) :
+  - Lister mes livraisons : GET /api/livraisons
+  - Voir une de mes livraisons : GET /api/livraisons/:id
+
+- Notifications :
+  - Lister mes notifications : GET /api/notifications
+  - Compter les non lues : GET /api/notifications/unread-count
+  - Marquer une notification comme lue : PATCH /api/notifications/:id/read
+  - Marquer toutes comme lues : PATCH /api/notifications/read-all
+  - Supprimer une notification : DELETE /api/notifications/:id
+  - Tout supprimer : DELETE /api/notifications/all
+
+Notes importantes
+- Toutes les routes ci-dessus (sauf /api/auth/login et /api/health) necessitent une authentification.
+- Endpoint public de sante API : GET /api/health
+- Le role client est lie a une fiche Client existante via Client.utilisateurId. Un seul utilisateur par fiche client.
+- Notifications automatiques :
+  - Au client lie : creation, modification, paiement, suppression de ses factures et livraisons.
+  - Aux admins : toutes les operations factures et livraisons (sauf celles qu'ils declenchent eux-memes).
+  - Aux logistiques : toutes les operations livraisons (sauf celles qu'ils declenchent eux-memes).
+- Les notifications sont conservees en base (table notifications) avec etat lu/non lu et lien optionnel vers l'entite.

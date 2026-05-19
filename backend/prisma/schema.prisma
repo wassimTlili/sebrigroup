@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  employe
+  logistique
+  client
+}
+
+enum StatutPaiement {
+  paye
+  non_paye
+  partiel
+}
+
+enum StatutLivraison {
+  en_attente
+  en_cours
+  livree
+}
+
+enum StatutCamion {
+  actif
+  en_maintenance
+}
+
+enum NotificationType {
+  facture_creee
+  facture_modifiee
+  facture_payee
+  facture_supprimee
+  livraison_creee
+  livraison_modifiee
+  livraison_en_cours
+  livraison_livree
+  livraison_supprimee
+}
+
+model Utilisateur {
+  id            Int            @id @default(autoincrement())
+  nom           String
+  email         String         @unique
+  password      String
+  role          Role           @default(employe)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  client        Client?
+  notifications Notification[]
+
+  @@map("utilisateurs")
+}
+
+model Client {
+  id            Int          @id @default(autoincrement())
+  nom           String
+  telephone     String
+  adresse       String
+  email         String?      @unique
+  utilisateurId Int?         @unique @map("utilisateur_id")
+  dateCreation  DateTime     @default(now()) @map("date_creation")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+  factures      Facture[]
+  utilisateur   Utilisateur? @relation(fields: [utilisateurId], references: [id], onDelete: SetNull)
+
+  @@map("clients")
+}
+
+model Facture {
+  id             Int            @id @default(autoincrement())
+  numeroFacture  String         @unique @map("numero_facture")
+  clientId       Int            @map("client_id")
+  dateFacture    DateTime       @default(now()) @map("date_facture")
+  quantiteSable  Float          @map("quantite_sable")
+  prixUnitaire   Float          @map("prix_unitaire")
+  total          Float
+  statutPaiement StatutPaiement @default(non_paye) @map("statut_paiement")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  client     Client      @relation(fields: [clientId], references: [id])
+  livraisons Livraison[]
+
+  @@map("factures")
+}
+
+model Livraison {
+  id               Int             @id @default(autoincrement())
+  factureId        Int             @map("facture_id")
+  camionId         Int             @map("camion_id")
+  dateLivraison    DateTime        @default(now()) @map("date_livraison")
+  adresseLivraison String          @map("adresse_livraison")
+  quantiteLivree   Float           @map("quantite_livree")
+  statut           StatutLivraison @default(en_attente)
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  facture Facture @relation(fields: [factureId], references: [id])
+  camion  Camion  @relation(fields: [camionId], references: [id])
+
+  @@map("livraisons")
+}
+
+model Camion {
+  id              Int          @id @default(autoincrement())
+  immatriculation String       @unique
+  capacite        Float
+  chauffeur       String
+  statut          StatutCamion @default(actif)
+  dateCreation    DateTime     @default(now()) @map("date_creation")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+  livraisons      Livraison[]
+
+  @@map("camions")
+}
+
+model Notification {
+  id            Int              @id @default(autoincrement())
+  utilisateurId Int              @map("utilisateur_id")
+  type          NotificationType
+  titre         String
+  message       String
+  lien          String?
+  entityType    String?          @map("entity_type")
+  entityId      Int?             @map("entity_id")
+  lu            Boolean          @default(false)
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+
+  @@index([utilisateurId, lu])
+  @@index([utilisateurId, createdAt])
+  @@map("notifications")
+}

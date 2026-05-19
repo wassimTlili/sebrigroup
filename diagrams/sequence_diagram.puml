@@ -1,0 +1,251 @@
+@startuml Système de Gestion Logistique - Diagrammes de Séquence
+
+skinparam backgroundColor          #FFFFFF
+skinparam defaultFontSize          11
+skinparam shadowing                false
+skinparam roundcorner              6
+skinparam responseMessageBelowArrow true
+skinparam sequenceArrowThickness   1.5
+skinparam sequenceArrowColor       #475569
+skinparam sequenceLifeLineBorderColor      #94A3B8
+skinparam sequenceLifeLineBackgroundColor  #F8FAFC
+skinparam sequenceGroupBackgroundColor     #EFF6FF
+skinparam sequenceGroupBorderColor         #3B82F6
+skinparam sequenceDividerBackgroundColor   #E2E8F0
+skinparam sequenceDividerBorderColor       #94A3B8
+
+skinparam actor {
+  BackgroundColor #DBEAFE
+  BorderColor     #1D4ED8
+  FontColor       #1E3A5F
+  FontStyle       bold
+}
+
+skinparam participant {
+  BackgroundColor #EFF6FF
+  BorderColor     #3B82F6
+  FontColor       #1E3A5F
+  FontStyle       bold
+}
+
+skinparam database {
+  BackgroundColor #D1FAE5
+  BorderColor     #059669
+  FontColor       #064E3B
+  FontStyle       bold
+}
+
+skinparam note {
+  BackgroundColor #FFFBEB
+  BorderColor     #F59E0B
+  FontColor       #78350F
+}
+
+title Systeme de Gestion Logistique\nDiagrammes de Sequence — Flux Principaux
+
+' ─────────────────────────────────────────────
+'  PARTICIPANTS
+' ─────────────────────────────────────────────
+actor       "Administrateur" as Admin
+actor       "Employe"        as Employe
+actor       "Logisticien"    as Logistic
+actor       "Client"         as Client
+participant "Frontend (React)"      as FE
+participant "API Backend (Express)" as API
+participant "NotificationService"   as NotifSvc
+database    "Base de Donnees"       as DB
+
+' ═════════════════════════════════════════════
+'  1. AUTHENTIFICATION
+' ═════════════════════════════════════════════
+== 1 — Authentification ==
+
+Admin -> FE  : Saisit email + mot de passe
+activate FE
+FE    -> API : POST /api/auth/login
+activate API
+API   -> DB  : SELECT user WHERE email = ?
+activate DB
+DB   --> API : user + password hash
+deactivate DB
+API   -> API : bcrypt.compare(password, hash)
+
+alt Identifiants valides
+  API -> API : Genere JWT { userId, role, exp }
+  API --> FE  : 200 OK { token, user, role }
+  FE  --> Admin : Stocke JWT — redirige selon role
+else Identifiants invalides
+  API --> FE  : 401 Unauthorized
+  FE  --> Admin : Affiche erreur
+end
+
+deactivate API
+deactivate FE
+
+' ═════════════════════════════════════════════
+'  2. CRÉER UNE FACTURE — EMPLOYÉ + NOTIFICATIONS
+' ═════════════════════════════════════════════
+== 2 — Creer une facture (Employe) + Notifications ==
+
+Employe -> FE  : Remplit formulaire (client, montant, date)
+activate FE
+FE      -> API : POST /api/factures\nAuthorization: Bearer <JWT>
+activate API
+API     -> API : Middleware : verifie JWT + role
+
+alt Token valide et role autorise
+  API -> DB  : INSERT INTO factures
+  activate DB
+  DB --> API : Facture { id, ... }
+  deactivate DB
+
+  group Declenchement des notifications
+    API -> NotifSvc : createNotification(client)
+    activate NotifSvc
+    NotifSvc -> DB : INSERT notification (client.utilisateurId)
+    activate DB
+    DB --> NotifSvc : OK
+    deactivate DB
+    deactivate NotifSvc
+
+    API -> NotifSvc : createNotificationsForRoles(['admin'])
+    activate NotifSvc
+    NotifSvc -> DB : SELECT users WHERE role = 'admin'
+    activate DB
+    DB --> NotifSvc : liste users
+    deactivate DB
+    NotifSvc -> DB : INSERT notifications (bulk)
+    activate DB
+    DB --> NotifSvc : OK
+    deactivate DB
+    deactivate NotifSvc
+  end
+
+  API --> FE      : 201 Created { facture }
+  FE  --> Employe : Confirmation + apercu facture
+else Token invalide / expire
+  API --> FE      : 401 Unauthorized
+  FE  --> Employe : Redirige vers login
+end
+
+deactivate API
+deactivate FE
+
+' ═════════════════════════════════════════════
+'  3. MODIFIER UNE LIVRAISON — LOGISTICIEN + NOTIFICATIONS
+' ═════════════════════════════════════════════
+== 3 — Modifier une livraison (Logisticien) + Notifications ==
+
+Logistic -> FE  : Selectionne livraison, modifie statut
+activate FE
+FE       -> API : PUT /api/livraisons/:id\nAuthorization: Bearer <JWT>
+activate API
+API      -> API : Middleware : verifie JWT + role logistique
+API      -> DB  : SELECT livraison WHERE id = ?
+activate DB
+DB      --> API : Livraison existante
+deactivate DB
+API      -> DB  : UPDATE livraisons SET statut, camionId
+activate DB
+DB      --> API : Livraison mise a jour
+deactivate DB
+
+group Notifications (changement de statut)
+  API -> NotifSvc : createNotification(client lie)
+  activate NotifSvc
+  NotifSvc -> DB : INSERT notification
+  activate DB
+  DB --> NotifSvc : OK
+  deactivate DB
+  deactivate NotifSvc
+
+  API -> NotifSvc : createNotificationsForRoles(['admin','logistique'])
+  activate NotifSvc
+  NotifSvc -> DB : INSERT notifications (bulk)
+  activate DB
+  DB --> NotifSvc : OK
+  deactivate DB
+  deactivate NotifSvc
+end
+
+API      --> FE       : 200 OK { livraison }
+FE       --> Logistic : Mise a jour confirmee
+deactivate API
+deactivate FE
+
+' ═════════════════════════════════════════════
+'  4. CONSULTER NOTIFICATIONS — CLIENT
+' ═════════════════════════════════════════════
+== 4 — Consulter ses notifications (Client) ==
+
+Client -> FE : Ouvre la cloche / page notifications
+activate FE
+FE     -> API : GET /api/notifications?unreadOnly=false
+activate API
+API    -> API : Verifie JWT
+API    -> DB  : SELECT notifications WHERE utilisateurId = ?\nORDER BY createdAt DESC
+activate DB
+DB    --> API : Liste + total + unreadCount
+deactivate DB
+API   --> FE  : 200 OK { data, total, unreadCount }
+FE    --> Client : Affiche liste + badge non-lus
+deactivate API
+
+Client -> FE  : Clique une notification
+activate FE
+FE     -> API : PATCH /api/notifications/:id/read
+activate API
+API    -> DB  : UPDATE notifications SET lu = true
+activate DB
+DB    --> API : OK
+deactivate DB
+API   --> FE  : 200 OK
+FE    --> Client : Badge mis a jour
+deactivate API
+deactivate FE
+
+' ═════════════════════════════════════════════
+'  5. TABLEAU DE BORD — ADMIN
+' ═════════════════════════════════════════════
+== 5 — Tableau de bord (Admin) ==
+
+Admin -> FE  : Acces au dashboard
+activate FE
+note over FE, API : Requetes paralleles au chargement
+FE    -> API : GET /api/dashboard/kpis
+activate API
+FE    -> API : GET /api/dashboard/recent-activity
+API   -> API : Verifie JWT + role admin
+
+group Agregations
+  API -> DB  : COUNT clients, factures, livraisons
+  activate DB
+  DB --> API : KPIs
+  deactivate DB
+  API -> DB  : SELECT activite recente LIMIT 10
+  activate DB
+  DB --> API : Activite
+  deactivate DB
+end
+
+API --> FE    : 200 OK { kpis, recentActivity }
+deactivate API
+FE  --> Admin : Affiche indicateurs + tableau d'activite
+deactivate FE
+
+' ═════════════════════════════════════════════
+'  6. ACCÈS REFUSÉ
+' ═════════════════════════════════════════════
+== 6 — Acces refuse (role insuffisant) ==
+
+Employe -> FE  : DELETE /api/auth/users/:id
+activate FE
+FE      -> API : DELETE /api/auth/users/:id\nAuthorization: Bearer <JWT>
+activate API
+API     -> API : JWT valide — role employe != admin requis
+API     --> FE      : 403 Forbidden
+deactivate API
+FE      --> Employe : Affiche erreur 403
+deactivate FE
+
+@enduml

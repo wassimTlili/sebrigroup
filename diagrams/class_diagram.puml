@@ -1,0 +1,210 @@
+@startuml Système de Gestion Logistique - Diagramme de Classes
+
+' ─────────────────────────────────────────────
+'  SKIN
+' ─────────────────────────────────────────────
+!theme plain
+skinparam backgroundColor  #FFFFFF
+skinparam defaultFontName  "Segoe UI"
+skinparam defaultFontSize  11
+skinparam shadowing        false
+skinparam roundcorner      6
+skinparam padding          4
+skinparam linetype         ortho
+
+skinparam class {
+  BackgroundColor #EFF6FF
+  BorderColor     #3B82F6
+  BorderThickness 1.2
+  FontColor       #0F172A
+  FontSize        11
+  AttributeFontColor #334155
+  AttributeFontSize  10
+  HeaderBackgroundColor #DBEAFE
+  StereotypeFontColor   #1D4ED8
+}
+
+skinparam enum {
+  BackgroundColor #FEF3C7
+  BorderColor     #D97706
+  FontColor       #78350F
+  FontSize        10
+  AttributeFontSize 10
+}
+
+skinparam note {
+  BackgroundColor #F8FAFC
+  BorderColor     #94A3B8
+  FontColor       #334155
+}
+
+skinparam ArrowColor     #475569
+skinparam ArrowThickness 1.2
+
+title <b><size:17>Système de Gestion Logistique</size></b>\n<size:11>Diagramme de Classes (Modèle de domaine — Prisma)</size>\n
+
+' ─────────────────────────────────────────────
+'  ENUMS
+' ─────────────────────────────────────────────
+enum Role {
+  admin
+  employe
+  logistique
+  client
+}
+
+enum StatutPaiement {
+  paye
+  non_paye
+  partiel
+}
+
+enum StatutLivraison {
+  en_attente
+  en_cours
+  livree
+}
+
+enum StatutCamion {
+  actif
+  en_maintenance
+}
+
+enum NotificationType {
+  facture_creee
+  facture_modifiee
+  facture_payee
+  facture_supprimee
+  livraison_creee
+  livraison_modifiee
+  livraison_en_cours
+  livraison_livree
+  livraison_supprimee
+}
+
+' ─────────────────────────────────────────────
+'  CLASSES MÉTIER
+' ─────────────────────────────────────────────
+class Utilisateur {
+  + id : Int <<PK>>
+  + nom : String
+  + email : String <<unique>>
+  - password : String
+  + role : Role
+  + createdAt : DateTime
+  + updatedAt : DateTime
+  --
+  + authenticate(password) : Boolean
+  + hasRole(role) : Boolean
+}
+
+class Client {
+  + id : Int <<PK>>
+  + nom : String
+  + telephone : String
+  + adresse : String
+  + email : String? <<unique>>
+  + utilisateurId : Int? <<FK, unique>>
+  + dateCreation : DateTime
+  + updatedAt : DateTime
+  --
+  + hasUserAccount() : Boolean
+}
+
+class Facture {
+  + id : Int <<PK>>
+  + numeroFacture : String <<unique>>
+  + clientId : Int <<FK>>
+  + dateFacture : DateTime
+  + quantiteSable : Float
+  + prixUnitaire : Float
+  + total : Float
+  + statutPaiement : StatutPaiement
+  + createdAt : DateTime
+  + updatedAt : DateTime
+  --
+  + calculerTotal() : Float
+  + estPayee() : Boolean
+}
+
+class Livraison {
+  + id : Int <<PK>>
+  + factureId : Int <<FK>>
+  + camionId : Int <<FK>>
+  + dateLivraison : DateTime
+  + adresseLivraison : String
+  + quantiteLivree : Float
+  + statut : StatutLivraison
+  + createdAt : DateTime
+  + updatedAt : DateTime
+  --
+  + estCompletee() : Boolean
+  + progresser() : void
+}
+
+class Camion {
+  + id : Int <<PK>>
+  + immatriculation : String <<unique>>
+  + capacite : Float
+  + chauffeur : String
+  + statut : StatutCamion
+  + dateCreation : DateTime
+  + updatedAt : DateTime
+  --
+  + estDisponible() : Boolean
+}
+
+class Notification {
+  + id : Int <<PK>>
+  + utilisateurId : Int <<FK>>
+  + type : NotificationType
+  + titre : String
+  + message : String
+  + lien : String?
+  + entityType : String?
+  + entityId : Int?
+  + lu : Boolean
+  + createdAt : DateTime
+  --
+  + marquerCommeLue() : void
+}
+
+' ─────────────────────────────────────────────
+'  RELATIONS
+' ─────────────────────────────────────────────
+Utilisateur "1" --o "0..1" Client          : possède >
+Utilisateur "1" --o "*"    Notification    : reçoit >
+
+Client      "1" --o "*"    Facture         : émet >
+Facture     "1" --o "*"    Livraison       : génère >
+Camion      "1" --o "*"    Livraison       : transporte >
+
+Utilisateur ..> Role             : <<uses>>
+Facture     ..> StatutPaiement   : <<uses>>
+Livraison   ..> StatutLivraison  : <<uses>>
+Camion      ..> StatutCamion     : <<uses>>
+Notification ..> NotificationType : <<uses>>
+
+' ─────────────────────────────────────────────
+'  NOTES
+' ─────────────────────────────────────────────
+note bottom of Client
+  Un Client peut être lié à un Utilisateur
+  (rôle = client) pour accéder à l'espace
+  client. La relation est optionnelle.
+end note
+
+note right of Notification
+  Créée automatiquement par les services :
+  • factureService → admin + client lié
+  • livraisonService → admin + logistique + client lié
+  Index : (utilisateurId, lu) et (utilisateurId, createdAt)
+end note
+
+note bottom of Livraison
+  La quantité livrée doit être ≤ quantité
+  facturée. Une facture peut être livrée
+  en plusieurs livraisons (paliers).
+end note
+
+@enduml
